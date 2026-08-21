@@ -116,6 +116,9 @@ class App:
 
         self.selected = None      # 選択中の自分のマス (r, c)
         self.logs = []
+        self.log_scroll = 0       # 一番下(最新)からさかのぼった行数
+        self.log_rect = pygame.Rect(0, 0, 0, 0)
+        self.log_max_scroll = 0
         self.state = "human" if self.game.current_player == HUMAN else "cpu"
         self.next_cpu_time = 0
         self.end_button = pygame.Rect(WIDTH - 174, 20, 150, 36)
@@ -123,7 +126,8 @@ class App:
     # ---------- 補助 ----------
     def log(self, text):
         self.logs.append(text)
-        self.logs = self.logs[-8:]
+        if len(self.logs) > 500:
+            self.logs = self.logs[-500:]
 
     def cell_rect(self, r, c):
         return pygame.Rect(BOARD_X + c * CELL, BOARD_Y + r * CELL, CELL, CELL)
@@ -259,13 +263,35 @@ class App:
                 pygame.draw.rect(self.screen, PLAYER_COLORS[p], fill, border_radius=5)
             y += 26
 
-        # --- 右：戦闘ログ ---
+        # --- 右：戦闘ログ（マウスホイールでスクロール可） ---
         lx, ly = panel.x + 470, panel.y + 16
         self.screen.blit(self.font_small.render("戦闘ログ", True, SUB), (lx, ly))
         ly += 24
-        for line in self.logs:
-            self.screen.blit(self.font_small.render(line, True, TEXT), (lx, ly))
-            ly += 20
+
+        line_h = 20
+        self.log_rect = pygame.Rect(lx, ly, panel.right - lx - 12, panel.bottom - ly - 8)
+        visible_lines = max(1, self.log_rect.height // line_h)
+        self.log_max_scroll = max(0, len(self.logs) - visible_lines)
+        self.log_scroll = min(self.log_scroll, self.log_max_scroll)
+
+        start = max(0, len(self.logs) - visible_lines - self.log_scroll)
+        shown = self.logs[start:start + visible_lines]
+
+        self.screen.set_clip(self.log_rect)
+        y = self.log_rect.y
+        for line in shown:
+            self.screen.blit(self.font_small.render(line, True, TEXT), (self.log_rect.x, y))
+            y += line_h
+        self.screen.set_clip(None)
+
+        if self.log_max_scroll > 0:
+            track = pygame.Rect(self.log_rect.right - 4, self.log_rect.y, 3, self.log_rect.height)
+            pygame.draw.rect(self.screen, (60, 64, 76), track, border_radius=2)
+            thumb_h = max(16, int(track.height * visible_lines / len(self.logs)))
+            frac_from_top = 1 - (self.log_scroll / self.log_max_scroll)
+            thumb = pygame.Rect(track.x, track.y + int((track.height - thumb_h) * frac_from_top),
+                                track.width, thumb_h)
+            pygame.draw.rect(self.screen, (140, 148, 168), thumb, border_radius=2)
 
     async def run(self):
         running = True
@@ -275,6 +301,10 @@ class App:
                     running = False
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     self.click(event.pos)
+                elif event.type == pygame.MOUSEWHEEL:
+                    if self.log_rect.collidepoint(pygame.mouse.get_pos()):
+                        self.log_scroll = max(0, min(self.log_max_scroll,
+                                                     self.log_scroll + event.y))
 
             if (self.state == "cpu" and not self.game.is_over()
                     and pygame.time.get_ticks() >= self.next_cpu_time):
