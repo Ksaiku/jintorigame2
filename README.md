@@ -10,6 +10,15 @@
 
 ## 遊び方
 
+### ブラウザで遊ぶ（インストール不要）
+
+**https://ksaiku.github.io/jintorigame2/**
+
+Python のインストールは要りません。リンクを開けばそのまま始まります。
+初回は Python 本体をブラウザに読み込むため、起動まで十数秒かかります。
+
+### 手元で遊ぶ
+
 ```bash
 pip install -r requirements.txt
 python gui.py
@@ -54,6 +63,11 @@ python gui.py
 | `play.py` | ターミナル版 |
 | `arena.py` | CPU同士の対戦シミュレータ |
 | `train.py` | 遺伝的アルゴリズムによる学習 |
+| `main.py` | ブラウザ版の入口。`gui.py` を呼ぶだけ |
+| `tools/build_web.py` | ブラウザ版のビルド |
+| `tools/make_font.py` | 同梱する日本語フォントを作る |
+| `assets/` | ブラウザ版に同梱する日本語フォント |
+| `docs/` | ビルド済みのブラウザ版（GitHub Pages が公開している） |
 
 ルール・思考・表示を分離してあるので、エージェントを差し替えても
 GUI側を触る必要がありません。学習時は表示を呼ばずに高速に回せます。
@@ -159,9 +173,37 @@ CPUは速度のため候補を「勝率の高い順に6手」へ絞っていま�
 
 ---
 
+## ブラウザ版の作り方
+
+pygbag で Python を WebAssembly に変換し、`docs/` に出力しています。
+GitHub Pages が `docs/` をそのまま公開するため、push すれば反映されます。
+
+```bash
+pip install -r requirements-dev.txt
+python tools/build_web.py
+```
+
+ゲーム本体を直したあとは、これを実行して `docs/` を更新し、commit・push します。
+
+### 仕組みの要点
+
+- `gui.py` のメインループは `async` にしてあり、1フレームごとに
+  `await asyncio.sleep(0)` でブラウザへ制御を返す。これが無いとタブが固まる
+- PC版 `python gui.py` はこれまで通り動く。async 化しても挙動は変わらない
+- ブラウザにはOSの日本語フォントが無いため、フォントを同梱している。
+  丸ごとだと9MBあるので、実際に使う文字だけに絞って297KBにしている
+  （絞り込みは `tools/make_font.py`。画面に新しい漢字を足したら再実行する）
+- `tools/build_web.py` は、まっさらな作業場に**必要なファイルだけ**をコピーして
+  ビルドする。`checkpoint.json` などをWebへ載せてしまわないための措置
+  （`.gitignore` はGitにしか効かず、この経路は素通りしてしまう）
+
 ## ライセンス
 
 MIT License
+
+同梱している日本語フォントは
+[Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)（SIL Open Font License 1.1）
+を必要な文字だけに絞り込んだものです。ライセンス条項は `assets/OFL.txt` にあります。
 
 ## 備考
 

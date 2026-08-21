@@ -11,6 +11,9 @@ gui.py  ---  マウスで遊べる画面（pygame版）
   「ターン終了」ボタン                → 増援を受け取ってCPUのターンへ
 """
 
+import asyncio
+import os
+
 import pygame
 import territory as T
 from agents import ProbAgent, EvalAgent
@@ -72,8 +75,21 @@ def make_agent(kind, params, rng):
             else ProbAgent(rng=rng, **params))
 
 
+BUNDLED_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "assets", "NotoSansJP-game.ttf")
+
+
 def load_font(size, bold=False):
-    """日本語が出るフォントを探す。Windowsなら Meiryo か Yu Gothic が見つかる。"""
+    """日本語が出るフォントを用意する。
+
+    ブラウザ版(pygbag)にはOSの日本語フォントが存在せず、探しても見つからない。
+    そのため同梱した assets/NotoSansJP-game.ttf を最優先で使う。
+    同梱フォントが無いときだけ、これまで通りOSのフォントを探す。
+    """
+    if os.path.exists(BUNDLED_FONT):
+        font = pygame.font.Font(BUNDLED_FONT, size)
+        font.bold = bold
+        return font
     for name in ["Meiryo", "Yu Gothic", "MS Gothic", "Noto Sans CJK JP",
                  "Hiragino Sans", "TakaoGothic", "DejaVu Sans"]:
         path = pygame.font.match_font(name, bold=bold)
@@ -251,7 +267,7 @@ class App:
             self.screen.blit(self.font_small.render(line, True, TEXT), (lx, ly))
             ly += 20
 
-    def run(self):
+    async def run(self):
         running = True
         while running:
             for event in pygame.event.get():
@@ -271,8 +287,14 @@ class App:
             pygame.display.flip()
             self.clock.tick(60)
 
+            # ブラウザ版では、ここで一瞬だけ制御をブラウザ側へ返す必要がある。
+            # ブラウザは「画面の描き替え」も「クリックの受け取り」も自分の番が
+            # 回ってこないと処理できないため、これが無いとタブが固まる。
+            # PC版では単に「何もしない待機」になるだけで、動作は変わらない。
+            await asyncio.sleep(0)
+
         pygame.quit()
 
 
 if __name__ == "__main__":
-    App().run()
+    asyncio.run(App().run())

@@ -1,0 +1,9 @@
+# ブラウザ版をビルドするときだけ必要なもの。
+# 遊ぶだけ・学習するだけなら requirements.txt で足ります。
+#
+#   pip install -r requirements-dev.txt
+#   python tools/build_web.py
+
+pygbag>=0.9.3      # Python を WebAssembly に変換してブラウザで動かす
+fonttools>=4.50    # 日本語フォントを必要な文字だけに絞り込む
+brotli>=1.1        # fonttools がフォントを圧縮するのに使う

@@ -16,3 +16,10 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# ブラウザ版のビルド中間物（公開用の出力は docs/ なので、こちらは要らない）
+build/
+web-cache/
+
+# エディタ / ツールの設定
+.claude/
