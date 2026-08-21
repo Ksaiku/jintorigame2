@@ -62,6 +62,64 @@ def stage(tmp):
     print(f"作業場に {len(WEB_FILES)} ファイル + {len(WEB_DIRS)} フォルダを用意しました")
 
 
+# pygbag が生成する index.html には、読み込み中の合図が「小さな緑の箱」しか無く、
+# 見落としやすい。また、何らかの理由で読み込みが長引いた／止まった場合に、
+# 利用者へ何も知らせる仕組みが無い（見た目には"灰色の画面"にしか見えない）。
+# そこで、生成された index.html に軽い上書きを後付けする。
+# pygbag本体は一切書き換えない（次回ビルドでも毎回この関数が当て直す）。
+LOADING_PATCH = r"""
+<style>
+  #infobox {
+    font-size: 16px !important;
+    line-height: 1.6 !important;
+    padding: 20px 28px !important;
+    border-radius: 10px !important;
+    box-shadow: 0 4px 24px rgba(0,0,0,.35);
+    white-space: pre-line;
+  }
+</style>
+<script>
+(function () {
+  function ready(fn) {
+    if (document.readyState !== "loading") fn();
+    else document.addEventListener("DOMContentLoaded", fn);
+  }
+  ready(function () {
+    var ib = document.getElementById("infobox");
+    if (!ib) return;
+    ib.innerText = "読み込み中…\n初回は数十秒かかることがあります";
+
+    // 20秒たっても盤面(#box)が現れない場合だけ、追加の案内を出す。
+    // (成功時は #box の hidden が false になるので、このタイマーは何もしない)
+    setTimeout(function () {
+      var box = document.getElementById("box");
+      if (box && box.hidden) {
+        ib.innerText =
+          "読み込みに時間がかかっています\n" +
+          "回線が遅い場合、数十秒〜数分かかることがあります\n" +
+          "しばらく待っても変わらない場合は、\n" +
+          "F12キー→Consoleタブのエラー内容を確認してください";
+      }
+    }, 20000);
+  });
+})();
+</script>
+"""
+
+
+def patch_loading_message(html_path):
+    with open(html_path, encoding="utf-8") as f:
+        html = f.read()
+    marker = "</body>"
+    if marker not in html:
+        print("警告: </body> が見つからず、読み込み表示の改善を適用できませんでした")
+        return
+    html = html.replace(marker, LOADING_PATCH + marker, 1)
+    with open(html_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(html)
+    print("index.html: 読み込み表示をわかりやすく調整しました")
+
+
 def main():
     # 作業場の「フォルダ名」が、そのまま出力される .apk の名前になる。
     # 毎回ランダムな名前だとビルドのたびにファイル名が変わって差分が汚れるので、
@@ -98,6 +156,7 @@ def main():
         if os.path.isdir(DOCS):
             shutil.rmtree(DOCS)
         shutil.copytree(out, DOCS)
+        patch_loading_message(os.path.join(DOCS, "index.html"))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

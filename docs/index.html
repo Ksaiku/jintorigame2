@@ -434,5 +434,42 @@ frameborder="1"
 
     </script>
 
+
+<style>
+  #infobox {
+    font-size: 16px !important;
+    line-height: 1.6 !important;
+    padding: 20px 28px !important;
+    border-radius: 10px !important;
+    box-shadow: 0 4px 24px rgba(0,0,0,.35);
+    white-space: pre-line;
+  }
+</style>
+<script>
+(function () {
+  function ready(fn) {
+    if (document.readyState !== "loading") fn();
+    else document.addEventListener("DOMContentLoaded", fn);
+  }
+  ready(function () {
+    var ib = document.getElementById("infobox");
+    if (!ib) return;
+    ib.innerText = "読み込み中…\n初回は数十秒かかることがあります";
+
+    // 20秒たっても盤面(#box)が現れない場合だけ、追加の案内を出す。
+    // (成功時は #box の hidden が false になるので、このタイマーは何もしない)
+    setTimeout(function () {
+      var box = document.getElementById("box");
+      if (box && box.hidden) {
+        ib.innerText =
+          "読み込みに時間がかかっています\n" +
+          "回線が遅い場合、数十秒〜数分かかることがあります\n" +
+          "しばらく待っても変わらない場合は、\n" +
+          "F12キー→Consoleタブのエラー内容を確認してください";
+      }
+    }, 20000);
+  });
+})();
+</script>
 </body>
 </html>
