@@ -26,7 +26,13 @@ WIDTH = BOARD_W + BOARD_X * 2
 
 # 陣地/兵力・戦闘ログのパネル
 PANEL_Y = BOARD_Y + BOARD_H + 16
-PANEL_H = 162
+PANEL_TOP_PAD = 16
+PANEL_TITLE_H = 24
+PANEL_ROW_H = 26
+PANEL_BOTTOM_PAD = 14
+# 高さは決め打ちせず、実際に描く行数(プレイヤー数)から逆算する。
+# こうしておけば、行の高さやプレイヤー数を変えても自動でつじつまが合う。
+PANEL_H = PANEL_TOP_PAD + PANEL_TITLE_H + T.N_PLAYERS * PANEL_ROW_H + PANEL_BOTTOM_PAD
 
 # 画面下部のルール説明
 RULES_LINES = [
@@ -311,9 +317,9 @@ class App:
         pygame.draw.rect(self.screen, PANEL_BG, panel, border_radius=10)
 
         # --- 左：陣地数と兵力 ---
-        x, y = panel.x + 18, panel.y + 16
+        x, y = panel.x + 18, panel.y + PANEL_TOP_PAD
         self.screen.blit(self.font_small.render("陣地 / 兵力", True, SUB), (x, y))
-        y += 24
+        y += PANEL_TITLE_H
         total_cells = T.ROWS * T.COLS
         for p in range(T.N_PLAYERS):
             cells = len(self.game.cells_of(p))
@@ -340,12 +346,12 @@ class App:
                 pygame.draw.rect(self.screen, (60, 64, 76), bar, border_radius=5)
                 fill = pygame.Rect(bar.x, bar.y, int(bar.w * cells / total_cells), 10)
                 pygame.draw.rect(self.screen, PLAYER_COLORS[p], fill, border_radius=5)
-            y += 26
+            y += PANEL_ROW_H
 
         # --- 右：戦闘ログ（マウスホイールでスクロール可） ---
-        lx, ly = panel.x + 470, panel.y + 16
+        lx, ly = panel.x + 470, panel.y + PANEL_TOP_PAD
         self.screen.blit(self.font_small.render("戦闘ログ", True, SUB), (lx, ly))
-        ly += 24
+        ly += PANEL_TITLE_H
 
         line_h = 20
         self.log_rect = pygame.Rect(lx, ly, panel.right - lx - 12, panel.bottom - ly - 8)
