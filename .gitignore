@@ -1,0 +1,18 @@
+# 学習の中間生成物（再現できるので公開不要）
+checkpoint.json
+best_weights*.json
+train_log.csv
+train_out.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# エディタ / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
