@@ -308,17 +308,25 @@ class App:
         for p in range(T.N_PLAYERS):
             cells = len(self.game.cells_of(p))
             troops = self.game.total_soldiers(p)
-            pygame.draw.rect(self.screen, PLAYER_COLORS[p], (x, y + 4, 16, 16), border_radius=4)
+            sq = pygame.Rect(x, y + 4, 16, 16)
+            pygame.draw.rect(self.screen, PLAYER_COLORS[p], sq, border_radius=4)
+
+            # 文字は縦位置(ベースライン)がフォントによって揺れるので、
+            # 色マスの中心に文字の中心を合わせて縦のズレを無くす。
             name = f"{NAMES[p]}{'(あなた)' if p == HUMAN else ''}"
-            self.screen.blit(self.font.render(name, True, TEXT), (x + 26, y + 2))
+            name_surf = self.font.render(name, True, TEXT)
+            self.screen.blit(name_surf, name_surf.get_rect(midleft=(x + 26, sq.centery)))
 
             if cells == 0:
-                self.screen.blit(self.font.render("脱落", True, SUB), (x + 120, y + 2))
+                txt = self.font.render("脱落", True, SUB)
+                self.screen.blit(txt, txt.get_rect(midleft=(x + 120, sq.centery)))
             else:
                 stat = f"{cells:>3} マス   兵力 {troops:>3}"
-                self.screen.blit(self.font.render(stat, True, TEXT), (x + 120, y + 2))
+                stat_surf = self.font.render(stat, True, TEXT)
+                self.screen.blit(stat_surf, stat_surf.get_rect(midleft=(x + 120, sq.centery)))
                 # 支配率のバー
-                bar = pygame.Rect(x + 290, y + 8, 140, 10)
+                bar = pygame.Rect(x + 290, 0, 140, 10)
+                bar.centery = sq.centery
                 pygame.draw.rect(self.screen, (60, 64, 76), bar, border_radius=5)
                 fill = pygame.Rect(bar.x, bar.y, int(bar.w * cells / total_cells), 10)
                 pygame.draw.rect(self.screen, PLAYER_COLORS[p], fill, border_radius=5)
