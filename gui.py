@@ -136,6 +136,9 @@ class App:
         self.end_button = pygame.Rect(WIDTH - 174, 20, 150, 36)
         self.restart_button = pygame.Rect(WIDTH - 174 - 150 - 12, 20, 150, 36)
         self.restart_button_big = None   # ゲーム終了時だけ、盤面中央に大きく出す
+        self.confirm_restart = False     # 「最初から」確認ダイアログを表示中か
+        self.confirm_yes_button = pygame.Rect(0, 0, 0, 0)
+        self.confirm_no_button = pygame.Rect(0, 0, 0, 0)
 
         self.reset()
 
@@ -152,6 +155,7 @@ class App:
         self.log_max_scroll = 0
         self.state = "human" if self.game.current_player == HUMAN else "cpu"
         self.next_cpu_time = 0
+        self.confirm_restart = False
 
     # ---------- 補助 ----------
     def log(self, text):
@@ -201,8 +205,14 @@ class App:
         self.next_cpu_time = pygame.time.get_ticks() + CPU_DELAY
 
     def click(self, pos):
+        if self.confirm_restart:
+            if self.confirm_yes_button.collidepoint(pos):
+                self.reset()
+            elif self.confirm_no_button.collidepoint(pos):
+                self.confirm_restart = False
+            return
         if self.restart_button.collidepoint(pos):
-            self.reset()
+            self.confirm_restart = True
             return
         if self.game.is_over():
             if self.restart_button_big and self.restart_button_big.collidepoint(pos):
@@ -373,6 +383,35 @@ class App:
             self.screen.blit(self.font_small.render(line, True, TEXT), (x, y))
             y += RULES_LINE_H
 
+    def draw_confirm_dialog(self):
+        if not self.confirm_restart:
+            return
+
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 140))
+        self.screen.blit(overlay, (0, 0))
+
+        box = pygame.Rect(0, 0, 360, 150)
+        box.center = (WIDTH // 2, HEIGHT // 2)
+        pygame.draw.rect(self.screen, PANEL_BG, box, border_radius=12)
+        pygame.draw.rect(self.screen, (90, 96, 112), box, 2, border_radius=12)
+
+        msg = self.font_big.render("最初からやり直しますか？", True, TEXT)
+        self.screen.blit(msg, msg.get_rect(center=(box.centerx, box.y + 46)))
+
+        self.confirm_yes_button = pygame.Rect(0, 0, 120, 44)
+        self.confirm_yes_button.center = (box.centerx - 74, box.bottom - 44)
+        self.confirm_no_button = pygame.Rect(0, 0, 120, 44)
+        self.confirm_no_button.center = (box.centerx + 74, box.bottom - 44)
+
+        pygame.draw.rect(self.screen, (96, 140, 100), self.confirm_yes_button, border_radius=8)
+        yes_label = self.font.render("はい", True, TEXT)
+        self.screen.blit(yes_label, yes_label.get_rect(center=self.confirm_yes_button.center))
+
+        pygame.draw.rect(self.screen, (86, 96, 120), self.confirm_no_button, border_radius=8)
+        no_label = self.font.render("いいえ", True, TEXT)
+        self.screen.blit(no_label, no_label.get_rect(center=self.confirm_no_button.center))
+
     async def run(self):
         running = True
         while running:
@@ -382,11 +421,11 @@ class App:
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     self.click(event.pos)
                 elif event.type == pygame.MOUSEWHEEL:
-                    if self.log_rect.collidepoint(pygame.mouse.get_pos()):
+                    if not self.confirm_restart and self.log_rect.collidepoint(pygame.mouse.get_pos()):
                         self.log_scroll = max(0, min(self.log_max_scroll,
                                                      self.log_scroll + event.y))
 
-            if (self.state == "cpu" and not self.game.is_over()
+            if (self.state == "cpu" and not self.game.is_over() and not self.confirm_restart
                     and pygame.time.get_ticks() >= self.next_cpu_time):
                 self.step_cpu()
 
@@ -396,6 +435,7 @@ class App:
             self.draw_game_over_overlay()
             self.draw_panel()
             self.draw_rules()
+            self.draw_confirm_dialog()
             pygame.display.flip()
             self.clock.tick(60)
 
