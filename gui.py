@@ -23,7 +23,28 @@ CELL = 54
 BOARD_X, BOARD_Y = 24, 70
 BOARD_W, BOARD_H = T.COLS * CELL, T.ROWS * CELL
 WIDTH = BOARD_W + BOARD_X * 2
-HEIGHT = 700
+
+# 陣地/兵力・戦闘ログのパネル
+PANEL_Y = BOARD_Y + BOARD_H + 16
+PANEL_H = 162
+
+# 画面下部のルール説明
+RULES_LINES = [
+    "操作: 自分のマス(兵力2以上)をクリック→選択。黄枠の敵マスをクリック→攻撃。「ターン終了」で番を渡す",
+    "盤面: 縦8×横16(128マス) / プレイヤー: 5色 / 初期兵力: 各色100を自陣マスに1〜8でランダム配分(上限8)",
+    "攻撃: 上下左右に隣接する敵マスへ。攻撃元は兵力2以上が必要",
+    "判定: 双方が兵力の数だけ6面ダイスを振り、合計を比較。同数は攻撃側の負け(同数対決の勝率47.1%)",
+    "占領/失敗: 勝てば占領し、そのマスは「攻撃元の兵力−1」。攻撃元は1になる。負けても攻撃元は1、守備側は無傷",
+    "増援: ターン終了時、自分のマス数と同じ人数を空きマスに1ずつランダム配置(上限8を超える分は捨てられる)",
+    "勝利条件: 自分以外を全滅させる",
+]
+RULES_Y = PANEL_Y + PANEL_H + 16
+RULES_PAD = 16
+RULES_TITLE_H = 24
+RULES_LINE_H = 20
+RULES_H = RULES_PAD + RULES_TITLE_H + len(RULES_LINES) * RULES_LINE_H + RULES_PAD
+
+HEIGHT = RULES_Y + RULES_H + 20
 
 BG = (28, 30, 36)
 PANEL_BG = (40, 43, 52)
@@ -109,7 +130,18 @@ class App:
         self.font = load_font(17)
         self.font_big = load_font(24, bold=True)
         self.font_small = load_font(14)
+        self.font_huge = load_font(40, bold=True)
 
+        self.log_rect = pygame.Rect(0, 0, 0, 0)
+        self.end_button = pygame.Rect(WIDTH - 174, 20, 150, 36)
+        self.restart_button = pygame.Rect(WIDTH - 174 - 150 - 12, 20, 150, 36)
+        self.restart_button_big = None   # ゲーム終了時だけ、盤面中央に大きく出す
+
+        self.reset()
+
+    def reset(self):
+        """ゲームを最初からやり直す。盤面・CPU・ログ・選択状態を作り直すだけで、
+        ウィンドウやフォント、ボタンの位置といった描画まわりは変更しない。"""
         self.game = T.Game()
         self.agents = {p: make_agent(*CPU_PROFILES[p], rng=self.game.rng)
                        for p in range(T.N_PLAYERS) if p != HUMAN}
@@ -117,11 +149,9 @@ class App:
         self.selected = None      # 選択中の自分のマス (r, c)
         self.logs = []
         self.log_scroll = 0       # 一番下(最新)からさかのぼった行数
-        self.log_rect = pygame.Rect(0, 0, 0, 0)
         self.log_max_scroll = 0
         self.state = "human" if self.game.current_player == HUMAN else "cpu"
         self.next_cpu_time = 0
-        self.end_button = pygame.Rect(WIDTH - 174, 20, 150, 36)
 
     # ---------- 補助 ----------
     def log(self, text):
@@ -171,7 +201,14 @@ class App:
         self.next_cpu_time = pygame.time.get_ticks() + CPU_DELAY
 
     def click(self, pos):
-        if self.game.is_over() or self.state != "human":
+        if self.restart_button.collidepoint(pos):
+            self.reset()
+            return
+        if self.game.is_over():
+            if self.restart_button_big and self.restart_button_big.collidepoint(pos):
+                self.reset()
+            return
+        if self.state != "human":
             return
         if self.end_button.collidepoint(pos):
             self.end_turn()
@@ -234,9 +271,33 @@ class App:
             label = self.font.render("ターン終了", True, TEXT)
             self.screen.blit(label, label.get_rect(center=self.end_button.center))
 
+        # ゲーム中いつでも押せる、最初からやり直すボタン
+        pygame.draw.rect(self.screen, (120, 74, 74), self.restart_button, border_radius=8)
+        label = self.font.render("最初から", True, TEXT)
+        self.screen.blit(label, label.get_rect(center=self.restart_button.center))
+
+    def draw_game_over_overlay(self):
+        if not self.game.is_over():
+            self.restart_button_big = None
+            return
+
+        w = self.game.winner()
+        overlay = pygame.Surface((BOARD_W, BOARD_H), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 175))
+        self.screen.blit(overlay, (BOARD_X, BOARD_Y))
+
+        cx, cy = BOARD_X + BOARD_W // 2, BOARD_Y + BOARD_H // 2
+        title = self.font_huge.render(f"{NAMES[w]} の勝利！", True, PLAYER_COLORS[w])
+        self.screen.blit(title, title.get_rect(center=(cx, cy - 40)))
+
+        self.restart_button_big = pygame.Rect(0, 0, 240, 56)
+        self.restart_button_big.center = (cx, cy + 40)
+        pygame.draw.rect(self.screen, (120, 74, 74), self.restart_button_big, border_radius=10)
+        label = self.font_big.render("もう一度あそぶ", True, TEXT)
+        self.screen.blit(label, label.get_rect(center=self.restart_button_big.center))
+
     def draw_panel(self):
-        panel = pygame.Rect(BOARD_X, BOARD_Y + BOARD_H + 16,
-                            BOARD_W, HEIGHT - (BOARD_Y + BOARD_H + 16) - 20)
+        panel = pygame.Rect(BOARD_X, PANEL_Y, BOARD_W, PANEL_H)
         pygame.draw.rect(self.screen, PANEL_BG, panel, border_radius=10)
 
         # --- 左：陣地数と兵力 ---
@@ -293,6 +354,17 @@ class App:
                                 track.width, thumb_h)
             pygame.draw.rect(self.screen, (140, 148, 168), thumb, border_radius=2)
 
+    def draw_rules(self):
+        box = pygame.Rect(BOARD_X, RULES_Y, BOARD_W, RULES_H)
+        pygame.draw.rect(self.screen, PANEL_BG, box, border_radius=10)
+
+        x, y = box.x + 18, box.y + RULES_PAD
+        self.screen.blit(self.font.render("ルール", True, SUB), (x, y))
+        y += RULES_TITLE_H
+        for line in RULES_LINES:
+            self.screen.blit(self.font_small.render(line, True, TEXT), (x, y))
+            y += RULES_LINE_H
+
     async def run(self):
         running = True
         while running:
@@ -313,7 +385,9 @@ class App:
             self.screen.fill(BG)
             self.draw_header()
             self.draw_board()
+            self.draw_game_over_overlay()
             self.draw_panel()
+            self.draw_rules()
             pygame.display.flip()
             self.clock.tick(60)
 
